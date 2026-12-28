@@ -183,14 +183,31 @@ func registerBuilds(s *server.MCPServer) {
 			if err != nil {
 				return mcp.NewToolResultError(fmt.Sprintf("getting build progress: %v", err)), nil
 			}
+			progress.Steps = filterSteps(progress.Steps, in.Step, in.Tail)
 			result, _ := textResult(progress)
 			return mcp.NewToolResultText(result), nil
 		}),
 	)
 }
 
+func filterSteps(steps []cfutils.Step, name string, tail int) []cfutils.Step {
+	filtered := make([]cfutils.Step, 0, len(steps))
+	for _, step := range steps {
+		if name != "" && step.Name != name {
+			continue
+		}
+		if tail > 0 && len(step.Logs) > tail {
+			step.Logs = step.Logs[len(step.Logs)-tail:]
+		}
+		filtered = append(filtered, step)
+	}
+	return filtered
+}
+
 type BuildProgressInput struct {
 	BuildID string `json:"build_id" jsonschema:"Build ID to fetch progress for"`
+	Step    string `json:"step,omitempty" jsonschema:"Only return the step with this exact name"`
+	Tail    int    `json:"tail,omitempty" jsonschema:"Only return the last N log lines of each step"`
 }
 
 // --- workflows ---
